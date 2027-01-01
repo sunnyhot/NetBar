@@ -447,6 +447,93 @@ final class PreferencesAndPresentationTests: XCTestCase {
         XCTAssertEqual(characterSource.components(separatedBy: "PresetColorButton(").count - 1, 5)
     }
 
+    func testColoredCharacterTextFollowsMenuBarAppearance() throws {
+        let settings = StatusBarSettings(defaults: isolatedDefaults())
+        settings.showsCat = true
+        settings.catCharacter = RunCatCharacter.defaultCat.id
+        settings.catColorMode = CatColorMode.solid.rawValue
+        settings.catColor = PersistedColor(red: 0.02, green: 0.18, blue: 1.0, alpha: 1)
+        settings.usesSystemTextColor = true
+
+        let snapshot = sampleSnapshot(download: 42_000, upload: 9_500)
+        let darkImage = StatusBarDisplayRenderer.image(
+            snapshot: snapshot,
+            settings: settings,
+            scale: 2,
+            catFrameIndex: 0,
+            appearance: try XCTUnwrap(NSAppearance(named: .vibrantDark))
+        )
+        let lightImage = StatusBarDisplayRenderer.image(
+            snapshot: snapshot,
+            settings: settings,
+            scale: 2,
+            catFrameIndex: 0,
+            appearance: try XCTUnwrap(NSAppearance(named: .vibrantLight))
+        )
+
+        XCTAssertFalse(darkImage.isTemplate)
+        XCTAssertFalse(lightImage.isTemplate)
+        XCTAssertGreaterThan(
+            whitePixelCount(in: darkImage, horizontalRegion: 0.45..<1.0),
+            10,
+            "Colored characters must keep light system text on a dark menu bar"
+        )
+        XCTAssertGreaterThan(
+            darkPixelCount(in: lightImage, horizontalRegion: 0.45..<1.0),
+            10,
+            "Colored characters must keep dark system text on a light menu bar"
+        )
+        XCTAssertEqual(
+            whitePixelCount(in: lightImage, horizontalRegion: 0.45..<1.0),
+            0,
+            "Light menu bar text must not stay white"
+        )
+    }
+
+    func testExplicitTextColorStillOverridesMenuBarAppearance() throws {
+        let settings = StatusBarSettings(defaults: isolatedDefaults())
+        settings.showsCat = true
+        settings.catCharacter = RunCatCharacter.defaultCat.id
+        settings.catColorMode = CatColorMode.solid.rawValue
+        settings.catColor = PersistedColor(red: 0.02, green: 0.18, blue: 1.0, alpha: 1)
+        settings.usesSystemTextColor = false
+        settings.textColor = PersistedColor(red: 0.05, green: 0.35, blue: 1.0, alpha: 1)
+
+        let image = StatusBarDisplayRenderer.image(
+            snapshot: sampleSnapshot(download: 42_000, upload: 9_500),
+            settings: settings,
+            scale: 2,
+            catFrameIndex: 0,
+            appearance: try XCTUnwrap(NSAppearance(named: .vibrantDark))
+        )
+
+        XCTAssertEqual(whitePixelCount(in: image, horizontalRegion: 0.45..<1.0), 0)
+        XCTAssertGreaterThan(
+            bluePixelCount(in: image, horizontalRegion: 0.45..<1.0),
+            10,
+            "An explicit custom text color must not be replaced by the system color"
+        )
+    }
+
+    func testUncoloredTemplateCharacterRemainsSystemTinted() throws {
+        let settings = StatusBarSettings(defaults: isolatedDefaults())
+        settings.showsCat = true
+        settings.catCharacter = RunCatCharacter.defaultCat.id
+        settings.usesSystemTextColor = true
+        XCTAssertEqual(settings.catColorMode, CatColorMode.solid.rawValue)
+        XCTAssertEqual(settings.catColor, PersistedColor.white)
+
+        let image = StatusBarDisplayRenderer.image(
+            snapshot: sampleSnapshot(download: 42_000, upload: 9_500),
+            settings: settings,
+            scale: 2,
+            catFrameIndex: 0,
+            appearance: try XCTUnwrap(NSAppearance(named: .vibrantDark))
+        )
+
+        XCTAssertTrue(image.isTemplate, "Uncolored character + system text should stay a template image")
+    }
+
     func testCharacterRotationCoversAllCharactersPerCycle() {
         var rotatedIDs: [String] = []
         let animation = RunCatAnimation(

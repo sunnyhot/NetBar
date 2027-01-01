@@ -194,8 +194,17 @@ enum StatusBarDisplayRenderer {
         )
     }
 
-    static func image(snapshot: NetworkSnapshot, settings: StatusBarSettings) -> NSImage {
-        image(snapshot: snapshot, settings: settings, scale: NSScreen.main?.backingScaleFactor ?? 2)
+    static func image(
+        snapshot: NetworkSnapshot,
+        settings: StatusBarSettings,
+        appearance: NSAppearance? = nil
+    ) -> NSImage {
+        image(
+            snapshot: snapshot,
+            settings: settings,
+            scale: NSScreen.main?.backingScaleFactor ?? 2,
+            appearance: appearance
+        )
     }
 
     static func image(
@@ -203,7 +212,8 @@ enum StatusBarDisplayRenderer {
         settings: StatusBarSettings,
         customCharacterStore: CustomCharacterStore? = nil,
         catFrameIndex: Int? = nil,
-        renderTime: TimeInterval = Date().timeIntervalSince1970
+        renderTime: TimeInterval = Date().timeIntervalSince1970,
+        appearance: NSAppearance? = nil
     ) -> NSImage {
         image(
             snapshot: snapshot,
@@ -211,7 +221,8 @@ enum StatusBarDisplayRenderer {
             scale: NSScreen.main?.backingScaleFactor ?? 2,
             customCharacterStore: customCharacterStore,
             catFrameIndex: catFrameIndex,
-            renderTime: renderTime
+            renderTime: renderTime,
+            appearance: appearance
         )
     }
 
@@ -221,7 +232,8 @@ enum StatusBarDisplayRenderer {
         scale: CGFloat,
         customCharacterStore: CustomCharacterStore? = nil,
         catFrameIndex: Int? = nil,
-        renderTime: TimeInterval = Date().timeIntervalSince1970
+        renderTime: TimeInterval = Date().timeIntervalSince1970,
+        appearance: NSAppearance? = nil
     ) -> NSImage {
         let layout = layout(
             snapshot: snapshot,
@@ -285,7 +297,18 @@ enum StatusBarDisplayRenderer {
         // because macOS would re-tint the entire image, inverting custom colors.
         // Instead, render with explicit colors for both cat and text.
         let useTemplate = settings.usesSystemTextColor && !catHasCustomColor
-        let textColor = useTemplate ? NSColor.black : settings.effectiveTextColor
+        // Template images let AppKit tint text for the current menu bar. Once custom
+        // character colors force a non-template image, resolve the system label color
+        // against the menu bar appearance; the drawing context otherwise falls back to
+        // the app's appearance and can render black text on a dark menu bar.
+        let textColor: NSColor
+        if useTemplate {
+            textColor = .black
+        } else if settings.usesSystemTextColor {
+            textColor = resolvedSystemTextColor(for: appearance) ?? settings.effectiveTextColor
+        } else {
+            textColor = settings.textColor.nsColor
+        }
 
         var textRect = NSRect(
             x: layout.horizontalPadding,
@@ -650,6 +673,18 @@ enum StatusBarDisplayRenderer {
                 return ["↕ \(value)"]
             }
         }
+    }
+
+    /// Resolves the dynamic system label color against the menu bar appearance.
+    /// `.labelColor` is dynamic; asking for its RGB value outside the target
+    /// appearance yields the app's default (often black) instead of the menu bar tint.
+    private static func resolvedSystemTextColor(for appearance: NSAppearance?) -> NSColor? {
+        guard let appearance else { return nil }
+        var resolved = NSColor.labelColor
+        appearance.performAsCurrentDrawingAppearance {
+            resolved = NSColor.labelColor.usingColorSpace(.deviceRGB) ?? NSColor.labelColor
+        }
+        return resolved
     }
 
     private static func attributedText(

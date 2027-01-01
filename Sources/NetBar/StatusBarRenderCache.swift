@@ -86,13 +86,15 @@ final class StatusBarPreviewRenderCache {
         if let imageFactory {
             image = imageFactory(snapshot, settings, scale, customCharacterStore, catFrameIndex)
         } else {
+            let appearance = NSAppearance(named: NSAppearance.Name(rawValue: appearanceName))
             image = StatusBarDisplayRenderer.image(
                 snapshot: snapshot,
                 settings: settings,
                 scale: scale,
                 customCharacterStore: customCharacterStore,
                 catFrameIndex: catFrameIndex,
-                renderTime: renderTime
+                renderTime: renderTime,
+                appearance: appearance
             )
         }
         let output = StatusBarPreviewRenderOutput(presentation: signature.presentation, image: image)

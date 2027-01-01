@@ -173,7 +173,7 @@ NetBar 支持：
 - 跟随系统、浅色、深色外观
 - 显示 Dock 图标或仅保留菜单栏
 - 开机启动
-- 自动更新检查
+- 应用内自动更新：检查、下载、校验并覆盖安装
 - 内置 RunCat 动画角色
 - 自定义角色图片处理和存储
 
@@ -197,7 +197,7 @@ NetBar 使用的数据来源主要是：
 
 ## 下载安装
 
-推荐 Homebrew（自动跟随最新 Release，且不受 Gatekeeper 未公证拦截，无「已损坏」提示）：
+推荐 Homebrew（不受 Gatekeeper 未公证拦截，无「已损坏」提示）：
 
 ```bash
 brew tap sunnyhot/tap
@@ -212,6 +212,14 @@ brew install --cask sunnyhot/tap/netbar
 2. 解压得到 `NetBar.app`。
 3. 将 `NetBar.app` 拖入 `/Applications`。
 4. 双击打开，或右键选择「打开」（未公证首次打开可能提示「已损坏」，解决方法见下节）。
+
+## 应用内升级
+
+NetBar 的版本升级统一在应用内完成，无需再执行 `brew upgrade`：
+
+- 应用启动后默认自动检查更新，也可以在「偏好设置 → 关于 → 软件更新」或应用菜单「检查更新...」中手动检查。
+- 发现新版本后，可直接在弹窗或偏好设置中「下载并安装」：应用会校验 SHA-256 完整性，解压后覆盖安装并自动重启。
+- Homebrew cask 已标记 `auto_updates`，`brew upgrade` 不会再重复安装；cask 版本仍会随 Release 同步，仅用于新安装。
 
 ## macOS 提示“已损坏”的解决方法
 

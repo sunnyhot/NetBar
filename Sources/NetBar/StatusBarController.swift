@@ -100,6 +100,7 @@ final class StatusBarController {
     private var currentCatFrameIndex: Int?
     private var currentCatCharacter: CharacterAsset = CharacterAsset(builtIn: .defaultCat)
     private var renderCoalesceTimer: Timer?
+    private var appearanceObservation: NSKeyValueObservation?
     private var needsRender = false
     private var pendingAnimationPlaybackCountsByCharacter: [String: UInt64] = [:]
     private var animationPlaybackFlushTimer: Timer?
@@ -166,6 +167,8 @@ final class StatusBarController {
         button.toolTip = accessibilityHelp
         button.setAccessibilityLabel(accessibilityLabel)
         button.setAccessibilityHelp(accessibilityHelp)
+
+        ensureStatusBarAppearanceObservation(for: button)
     }
 
     private func configureObservers() {
@@ -272,6 +275,7 @@ final class StatusBarController {
         catAnimation = nil
         renderCoalesceTimer?.invalidate()
         renderCoalesceTimer = nil
+        appearanceObservation = nil
         animationPlaybackFlushTimer?.invalidate()
         animationPlaybackFlushTimer = nil
         cancellables.removeAll()
@@ -418,10 +422,25 @@ final class StatusBarController {
         updateStatusItem()
     }
 
+    /// Menu bar vibrancy follows the wallpaper and system appearance, not just
+    /// NSApp.appearance. Observe the status bar window (button.image updates emit
+    /// transient button-level appearance changes) so non-template images re-render
+    /// when the system menu bar text color flips.
+    private func ensureStatusBarAppearanceObservation(for button: NSStatusBarButton) {
+        guard appearanceObservation == nil, let window = button.window else { return }
+        appearanceObservation = window.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in
+                self?.requestRender()
+            }
+        }
+    }
+
     private func updateStatusItem() {
         guard !powerObserver.isScreenLocked else { return }
         guard let button = statusItem.button else { return }
-        let appearanceName = button.effectiveAppearance.name.rawValue
+        ensureStatusBarAppearanceObservation(for: button)
+        let appearance = button.window?.effectiveAppearance ?? button.effectiveAppearance
+        let appearanceName = appearance.name.rawValue
 
         // Update cat animation speed based on selected speed source
         if settings.showsCat {
@@ -492,7 +511,8 @@ final class StatusBarController {
                 scale: scale,
                 customCharacterStore: customCharacterStore,
                 catFrameIndex: settings.showsCat ? currentCatFrameIndex : nil,
-                renderTime: renderTime
+                renderTime: renderTime,
+                appearance: appearance
             )
             renderedImageCache.store(image, for: signature)
         }
